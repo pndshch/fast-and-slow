@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ファストアンドスロー - 二重思考ゲーム</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  overflow: hidden;
+  background: #0a0a1a;
+  color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#three-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+}
+#overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+#overlay > * { pointer-events: auto; }
+
+/* HUD */
+#hud {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(10,10,26,0.8);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+#hud .round-info {
+  font-size: 14px;
+  opacity: 0.9;
+}
+#hud .system-indicator {
+  font-size: 16px;
+  font-weight: bold;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+.system1-active { background: rgba(255,107,53,0.3); color: #ff6b35; }
+.system2-active { background: rgba(88,86,214,0.3); color: #7c7aff; }
+
+/* Bottom HUD */
+#bottom-hud {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 20;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(10,10,26,0.8);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(255,255,255,0.1);
+}
+.score-box {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+.score-s1 { background: rgba(255,107,53,0.2); color: #ff6b35; }
+.score-s2 { background: rgba(88,86,214,0.2); color: #7c7aff; }
+
+/* Timer */
+#timer-container {
+  position: relative;
+  width: 60px; height: 60px;
+}
+#timer-svg {
+  width: 60px; height: 60px;
+  transform: rotate(-90deg);
+}
+#timer-circle {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.1s linear;
+}
+#timer-text {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
+  font-weight: bold;
+}
+
+/* Game screens */
+.screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  max-width: 500px;
+  width: 90%;
+}
+.screen.active { display: flex; }
+
+/* Start screen */
+#start-screen h1 {
+  font-size: 28px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #ff6b35, #7c7aff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+#start-screen .subtitle {
+  font-size: 16px;
+  opacity: 0.7;
+  margin-bottom: 24px;
+}
+#start-screen .description {
+  font-size: 14px;
+  line-height: 1.6;
+  opacity: 0.8;
+  margin-bottom: 32px;
+  text-align: left;
+}
+.btn {
+  padding: 14px 32px;
+  border: none;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.btn:active { transform: scale(0.95); }
+.btn-start {
+  background: linear-gradient(135deg, #ff6b35, #7c7aff);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(255,107,53,0.3);
+}
+
+/* Question screen */
+#question-screen {
+  width: 90%;
+  max-width: 500px;
+}
+#question-label {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  opacity: 0.7;
+}
+#question-text {
+  font-size: 20px;
+  line-height: 1.5;
+  margin-bottom: 24px;
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#answer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  width: 100%;
+}
+.answer-btn {
+  flex: 1 1 calc(50% - 12px);
+  min-width: 120px;
+  padding: 16px 12px;
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.05);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  backdrop-filter: blur(4px);
+}
+.answer-btn:hover { border-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.1); }
+.answer-btn:active { transform: scale(0.95); }
+.answer-btn.correct { border-color: #4ecdc4; background: rgba(78,205,196,0.2); }
+.answer-btn.wrong { border-color: #ff6b6b; background: rgba(255,107,107,0.2); }
+
+/* Feedback */
+#feedback {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 48px;
+  font-weight: bold;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 30;
+  text-shadow: 0 0 20px rgba(0,0,0,0.5);
+  pointer-events: none;
+}
+#feedback.show { opacity: 1; }
+
+/* Transition screen */
+#transition-screen {
+  font-size: 24px;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+#transition-screen.fade-in { opacity: 1; }
+
+/* Results screen */
+#results-screen {
+  width: 90%;
+  max-width: 550px;
+  overflow-y: auto;
+  max-height: 90vh;
+}
+#results-screen h2 {
+  font-size: 24px;
+  margin-bottom: 20px;
+}
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+  width: 100%;
+}
+.result-card {
+  padding: 16px;
+  border-radius: 12px;
+  text-align: center;
+}
+.result-card.s1 { background: rgba(255,107,53,0.15); border: 1px solid rgba(255,107,53,0.3); }
+.result-card.s2 { background: rgba(88,86,214,0.15); border: 1px solid rgba(88,86,214,0.3); }
+.result-card h3 { font-size: 14px; margin-bottom: 8px; opacity: 0.8; }
+.result-card .score { font-size: 32px; font-weight: bold; }
+.result-card .detail { font-size: 12px; margin-top: 4px; opacity: 0.7; }
+.bar-chart {
+  width: 100%;
+  margin-bottom: 24px;
+}
+.bar-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.bar-label { width: 100px; font-size: 12px; text-align: right; padding-right: 10px; }
+.bar-track { flex: 1; height: 24px; background: rgba(255,255,255,0.05); border-radius: 12px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 12px; transition: width 1s ease; display: flex; align-items: center; padding-left: 8px; font-size: 11px; }
+.bar-fill.s1 { background: linear-gradient(90deg, #ff6b35, #ff9a76); }
+.bar-fill.s2 { background: linear-gradient(90deg, #5856d6, #7c7aff); }
+.insights {
+  text-align: left;
+  width: 100%;
+  margin-bottom: 24px;
+}
+.insight {
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-left: 3px solid #7c7aff;
+}
+.btn-restart {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.3);
+}
+
+/* Special question displays */
+.stroop-word {
+  font-size: 48px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+.number-compare {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  align-items: center;
+  margin: 12px 0;
+}
+.number-item {
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+}
+.dots-display {
+  font-size: 32px;
+  letter-spacing: 4px;
+  margin: 12px 0;
+}
+.emoji-display {
+  font-size: 64px;
+  margin: 12px 0;
+}
+
+@media (max-width: 400px) {
+  #question-text { font-size: 17px; }
+  .answer-btn { font-size: 14px; padding: 14px 10px; }
+  #start-screen h1 { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+<canvas id="three-canvas"></canvas>
+
+<div id="hud" style="display:none;">
+  <span class="round-info" id="round-info">ラウンド 1/20</span>
+  <span class="system-indicator" id="system-indicator">⚡ System 1</span>
+</div>
+
+<div id="bottom-hud" style="display:none;">
+  <span class="score-box score-s1" id="score-s1">⚡ 直感: 0</span>
+  <div id="timer-container">
+    <svg id="timer-svg" viewBox="0 0 60 60">
+      <circle id="timer-circle" cx="30" cy="30" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"/>
+    </svg>
+    <span id="timer-text">3s</span>
+  </div>
+  <span class="score-box score-s2" id="score-s2">🧠 論理: 0</span>
+</div>
+
+<div id="overlay">
+  <div class="screen active" id="start-screen">
+    <h1>ファストアンドスロー</h1>
+    <p class="subtitle">二重思考 - Dual Thinking Game</p>
+    <div class="description">
+      <p>ダニエル・カーネマンの「ファスト&スロー」に基づく認知チャレンジゲームです。</p><br>
+      <p><strong>⚡ System 1（直感）</strong>- 素早い判断。3秒以内に答えてください。</p><br>
+      <p><strong>🧠 System 2（論理）</strong>- 慎重な思考。15秒かけて正確に答えてください。</p><br>
+      <p>20ラウンドで、あなたの二つの思考システムを試します。</p>
+    </div>
+    <button class="btn btn-start" id="btn-start">ゲーム開始</button>
+  </div>
+
+  <div class="screen" id="transition-screen">
+    <div id="transition-content"></div>
+  </div>
+
+  <div class="screen" id="question-screen">
+    <div id="question-label"></div>
+    <div id="question-text"></div>
+    <div id="answer-buttons"></div>
+  </div>
+
+  <div class="screen" id="results-screen"></div>
+</div>
+
+<div id="feedback"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ============ THREE.JS BACKGROUND ============
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.z = 30;
+
+// Neural network brain
+const nodes = [];
+const nodeCount = 80;
+const brainGroup = new THREE.Group();
+
+// Create nodes (neurons)
+const nodeGeo = new THREE.SphereGeometry(0.2, 8, 8);
+for (let i = 0; i < nodeCount; i++) {
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  const r = 6 + Math.random() * 4;
+  const x = r * Math.sin(phi) * Math.cos(theta);
+  const y = r * Math.sin(phi) * Math.sin(theta) * 0.8;
+  const z = r * Math.cos(phi);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x7c7aff, transparent: true, opacity: 0.6 });
+  const mesh = new THREE.Mesh(nodeGeo, mat);
+  mesh.position.set(x, y, z);
+  nodes.push(mesh);
+  brainGroup.add(mesh);
+}
+
+// Create connections (synapses)
+const lineMat = new THREE.LineBasicMaterial({ color: 0x5856d6, transparent: true, opacity: 0.15 });
+for (let i = 0; i < nodeCount; i++) {
+  for (let j = i + 1; j < nodeCount; j++) {
+    const dist = nodes[i].position.distanceTo(nodes[j].position);
+    if (dist < 5) {
+      const geo = new THREE.BufferGeometry().setFromPoints([nodes[i].position, nodes[j].position]);
+      const line = new THREE.Line(geo, lineMat.clone());
+      brainGroup.add(line);
+    }
+  }
+}
+scene.add(brainGroup);
+
+// Ambient light
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+scene.add(ambientLight);
+
+let activeSystem = 0; // 0=neutral, 1=system1, 2=system2
+let targetColor1 = new THREE.Color(0x7c7aff);
+let targetColor2 = new THREE.Color(0x5856d6);
+
+function updateBrainColors() {
+  if (activeSystem === 1) {
+    targetColor1.set(0xff6b35);
+    targetColor2.set(0xff9a76);
+  } else if (activeSystem === 2) {
+    targetColor1.set(0x5856d6);
+    targetColor2.set(0x7c7aff);
+  } else {
+    targetColor1.set(0x7c7aff);
+    targetColor2.set(0x5856d6);
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  brainGroup.rotation.y += 0.002;
+  brainGroup.rotation.x += 0.001;
+
+  const time = Date.now() * 0.001;
+  nodes.forEach((node, i) => {
+    const pulse = 0.4 + 0.3 * Math.sin(time * 2 + i * 0.5);
+    node.material.opacity = pulse;
+    node.material.color.lerp(targetColor1, 0.02);
+    node.scale.setScalar(0.8 + 0.4 * Math.sin(time * 3 + i));
+  });
+
+  brainGroup.children.forEach(child => {
+    if (child.isLine) {
+      child.material.color.lerp(targetColor2, 0.02);
+      child.material.opacity = 0.1 + 0.05 * Math.sin(time + Math.random());
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ============ GAME LOGIC ============
+const state = {
+  round: 0,
+  totalRounds: 20,
+  s1Score: 0,
+  s2Score: 0,
+  s1Total: 0,
+  s2Total: 0,
+  s1Times: [],
+  s2Times: [],
+  s1Answers: [],
+  s2Answers: [],
+  questionStartTime: 0,
+  timerInterval: null,
+  currentQuestion: null,
+  answered: false
+};
+
+// ============ QUESTION BANKS ============
+const system1Questions = [
+  // Number comparison (misleading font size)
+  {
+    type: 'number-compare',
+    generate: () => {
+      const pairs = [[3, 7], [2, 9], [4, 8], [1, 6], [5, 9]];
+      const [small, big] = pairs[Math.floor(Math.random() * pairs.length)];
+      return {
+        label: '⚡ 直感テスト - 数字比較',
+        html: `<p style="margin-bottom:12px">どちらの数字が大きい？</p>
+          <div class="number-compare">
+            <div class="number-item" style="font-size:48px">${small}</div>
+            <div class="number-item" style="font-size:24px">${big}</div>
+          </div>`,
+        answers: [`${small}`, `${big}`],
+        correct: 1,
+        insight: 'size-mislead'
+      };
+    }
+  },
+  // Stroop test
+  {
+    type: 'stroop',
+    generate: () => {
+      const colors = [
+        { name: '赤', nameEn: 'red', css: '#ff4444' },
+        { name: '青', nameEn: 'blue', css: '#4488ff' },
+        { name: '緑', nameEn: 'green', css: '#44cc44' },
+        { name: '黄', nameEn: 'yellow', css: '#ffcc00' }
+      ];
+      const wordIdx = Math.floor(Math.random() * colors.length);
+      let colorIdx;
+      do { colorIdx = Math.floor(Math.random() * colors.length); } while (colorIdx === wordIdx);
+      const word = colors[wordIdx];
+      const color = colors[colorIdx];
+      const otherIdx = [0,1,2,3].filter(i => i !== colorIdx);
+      const wrongIdx = otherIdx[Math.floor(Math.random() * otherIdx.length)];
+      const answers = [colors[colorIdx].name, colors[wrongIdx].name];
+      const correctPos = Math.random() < 0.5 ? 0 : 1;
+      if (correctPos === 1) answers.reverse();
+      return {
+        label: '⚡ ストループテスト - 文字の「色」を選べ',
+        html: `<p style="margin-bottom:8px">この文字の<strong>色</strong>は何色？</p>
+          <div class="stroop-word" style="color:${color.css}">${word.name}</div>`,
+        answers,
+        correct: correctPos === 0 ? 0 : 1,
+        insight: 'stroop'
+      };
+    }
+  },
+  // Quick math
+  {
+    type: 'quick-math',
+    generate: () => {
+      const problems = [
+        { q: '2 + 2 = 5?', correct: false },
+        { q: '3 × 4 = 12?', correct: true },
+        { q: '7 + 5 = 11?', correct: false },
+        { q: '9 - 3 = 6?', correct: true },
+        { q: '6 × 3 = 16?', correct: false },
+        { q: '8 + 7 = 15?', correct: true },
+        { q: '4 × 5 = 25?', correct: false },
+      ];
+      const p = problems[Math.floor(Math.random() * problems.length)];
+      return {
+        label: '⚡ 瞬間計算 - 正しい？',
+        html: `<p style="font-size:36px; font-weight:bold">${p.q}</p>`,
+        answers: ['はい ✓', 'いいえ ✗'],
+        correct: p.correct ? 0 : 1,
+        insight: 'quick-math'
+      };
+    }
+  },
+  // Dot estimation
+  {
+    type: 'dots',
+    generate: () => {
+      const counts = [3, 5, 7, 4, 6, 8];
+      const count = counts[Math.floor(Math.random() * counts.length)];
+      const dots = '●'.repeat(count);
+      const wrong1 = count + (Math.random() < 0.5 ? 2 : -2);
+      const wrong2 = count + (Math.random() < 0.5 ? 1 : -1);
+      let answers = [`${count}個`, `${Math.max(1,wrong1)}個`, `${Math.max(1,wrong2)}個`];
+      // Shuffle but track correct
+      const correctAnswer = answers[0];
+      answers = answers.sort(() => Math.random() - 0.5);
+      const correctIdx = answers.indexOf(correctAnswer);
+      return {
+        label: '⚡ ドット推定 - いくつある？',
+        html: `<div class="dots-display">${dots}</div>`,
+        answers,
+        correct: correctIdx,
+        insight: 'dots'
+      };
+    }
+  },
+  // Face emotion
+  {
+    type: 'emotion',
+    generate: () => {
+      const emotions = [
+        { emoji: '😊', correct: '喜び', wrong: ['悲しみ', '怒り'] },
+        { emoji: '😢', correct: '悲しみ', wrong: ['喜び', '驚き'] },
+        { emoji: '😠', correct: '怒り', wrong: ['喜び', '悲しみ'] },
+        { emoji: '😲', correct: '驚き', wrong: ['怒り', '喜び'] },
+        { emoji: '😨', correct: '恐怖', wrong: ['驚き', '悲しみ'] },
+      ];
+      const e = emotions[Math.floor(Math.random() * emotions.length)];
+      let answers = [e.correct, ...e.wrong];
+      const correctAnswer = answers[0];
+      answers = answers.sort(() => Math.random() - 0.5);
+      return {
+        label: '⚡ 表情判定 - この感情は？',
+        html: `<div class="emoji-display">${e.emoji}</div>`,
+        answers,
+        correct: answers.indexOf(correctAnswer),
+        insight: 'emotion'
+      };
+    }
+  },
+  // Anchoring - bigger/smaller
+  {
+    type: 'anchor',
+    generate: () => {
+      const items = [
+        { q: '東京タワーの高さは500m以上？', correct: false, fact: '333m' },
+        { q: '月までの距離は100万km以上？', correct: false, fact: '約38万km' },
+        { q: '人間の骨の数は100本以上？', correct: true, fact: '206本' },
+        { q: '太陽の表面温度は3000度以上？', correct: true, fact: '約5500度' },
+      ];
+      const item = items[Math.floor(Math.random() * items.length)];
+      return {
+        label: '⚡ 直感判断 - YES or NO',
+        html: `<p style="font-size:18px">${item.q}</p>`,
+        answers: ['はい', 'いいえ'],
+        correct: item.correct ? 0 : 1,
+        insight: 'anchor'
+      };
+    }
+  }
+];
+
+const system2Questions = [
+  // Bat and ball
+  {
+    type: 'bat-ball',
+    generate: () => ({
+      label: '🧠 論理パズル - じっくり考えて',
+      html: `<p>バットとボールの合計は¥110です。<br>バットはボールより¥100高いです。<br><br><strong>ボールはいくら？</strong></p>`,
+      answers: ['¥10', '¥5', '¥15', '¥1'],
+      correct: 1,
+      insight: 'bat-ball'
+    })
+  },
+  // Probability
+  {
+    type: 'probability',
+    generate: () => {
+      const qs = [
+        {
+          q: 'どちらで死亡する確率が高い？',
+          answers: ['飛行機事故', '自動車事故'],
+          correct: 1,
+          insight: 'availability'
+        },
+        {
+          q: 'どちらが起こりやすい？',
+          answers: ['宝くじ1等当選', '雷に打たれる'],
+          correct: 1,
+          insight: 'availability'
+        }
+      ];
+      return { label: '🧠 確率判断', html: `<p style="font-size:18px">${qs[0].q}</p>`, ...qs[Math.floor(Math.random() * qs.length)] };
+    }
+  },
+  // Base rate
+  {
+    type: 'base-rate',
+    generate: () => ({
+      label: '🧠 ベイズ推論',
+      html: `<p>人口の1%が病気Xを持つ。<br>検査精度は90%（偽陽性10%）。<br>あなたは陽性と出た。<br><br><strong>実際に病気である確率は？</strong></p>`,
+      answers: ['約90%', '約50%', '約9%', '約1%'],
+      correct: 2,
+      insight: 'base-rate'
+    })
+  },
+  // Sequence
+  {
+    type: 'sequence',
+    generate: () => {
+      const seqs = [
+        { q: '2, 6, 12, 20, ?', answers: ['28', '30', '24', '32'], correct: 1 },
+        { q: '1, 1, 2, 3, 5, ?', answers: ['7', '8', '6', '9'], correct: 1 },
+        { q: '3, 9, 27, 81, ?', answers: ['162', '243', '189', '216'], correct: 1 },
+        { q: '1, 4, 9, 16, 25, ?', answers: ['30', '36', '49', '32'], correct: 1 },
+      ];
+      const s = seqs[Math.floor(Math.random() * seqs.length)];
+      return { label: '🧠 数列推理 - 次の数は？', html: `<p style="font-size:22px; font-weight:bold">${s.q}</p>`, ...s, insight: 'sequence' };
+    }
+  },
+  // Syllogism
+  {
+    type: 'syllogism',
+    generate: () => {
+      const syls = [
+        {
+          q: '全ての犬は動物である。<br>全ての動物は生き物である。<br><br>「全ての犬は生き物」は正しい？',
+          answers: ['正しい', '正しくない'],
+          correct: 0
+        },
+        {
+          q: '一部の学生はアスリートである。<br>全てのアスリートは健康である。<br><br>「全ての学生は健康」は正しい？',
+          answers: ['正しい', '正しくない'],
+          correct: 1
+        },
+        {
+          q: '全てのA はBである。<br>全てのBはCである。<br><br>「一部のCはAである」は正しい？',
+          answers: ['正しい', '正しくない'],
+          correct: 0
+        },
+      ];
+      const s = syls[Math.floor(Math.random() * syls.length)];
+      return { label: '🧠 三段論法', html: `<p style="font-size:16px; line-height:1.8">${s.q}</p>`, ...s, insight: 'syllogism' };
+    }
+  },
+  // Sunk cost
+  {
+    type: 'sunk-cost',
+    generate: () => ({
+      label: '🧠 合理的判断',
+      html: `<p style="font-size:15px; line-height:1.7">映画チケット¥2000を買った。<br>映画開始30分、全く面白くない。<br><br><strong>合理的な行動は？</strong></p>`,
+      answers: ['最後まで観る（元を取る）', '途中で帰る（時間を節約）'],
+      correct: 1,
+      insight: 'sunk-cost'
+    })
+  },
+  // Framing
+  {
+    type: 'framing',
+    generate: () => ({
+      label: '🧠 フレーミング効果',
+      html: `<p style="font-size:15px; line-height:1.7">600人が死ぬ病気。<br>A: 200人が確実に助かる<br>B: 1/3の確率で全員助かる、2/3の確率で誰も助からない<br><br><strong>期待値が同じなのは？</strong></p>`,
+      answers: ['AとBは同じ期待値', 'Aの方が期待値が高い', 'Bの方が期待値が高い'],
+      correct: 0,
+      insight: 'framing'
+    })
+  },
+  // Conjunction fallacy
+  {
+    type: 'conjunction',
+    generate: () => ({
+      label: '🧠 連言錯誤',
+      html: `<p style="font-size:14px; line-height:1.7">リンダは31歳、独身、知的で社会問題に関心がある。学生時代は哲学を専攻し、差別問題のデモに参加していた。<br><br><strong>どちらの確率が高い？</strong></p>`,
+      answers: ['リンダは銀行員', 'リンダはフェミニスト活動をしている銀行員'],
+      correct: 0,
+      insight: 'conjunction'
+    })
+  }
+];
+
+// ============ GAME FLOW ============
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let questionOrder = [];
+
+function generateQuestionOrder() {
+  // 10 System 1, 10 System 2, alternating
+  const s1 = [];
+  const s2 = [];
+  const s1Shuffled = shuffleArray(system1Questions);
+  const s2Shuffled = shuffleArray(system2Questions);
+  for (let i = 0; i < 10; i++) {
+    s1.push(s1Shuffled[i % s1Shuffled.length].generate());
+  }
+  for (let i = 0; i < 10; i++) {
+    s2.push(s2Shuffled[i % s2Shuffled.length].generate());
+  }
+  // Alternate: s1, s2, s1, s2...
+  const order = [];
+  for (let i = 0; i < 10; i++) {
+    order.push({ system: 1, question: s1[i] });
+    order.push({ system: 2, question: s2[i] });
+  }
+  return order;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateHUD() {
+  document.getElementById('round-info').textContent = `ラウンド ${state.round + 1}/${state.totalRounds}`;
+  const indicator = document.getElementById('system-indicator');
+  const current = questionOrder[state.round];
+  if (current.system === 1) {
+    indicator.textContent = '⚡ System 1 (直感)';
+    indicator.className = 'system-indicator system1-active';
+  } else {
+    indicator.textContent = '🧠 System 2 (論理)';
+    indicator.className = 'system-indicator system2-active';
+  }
+  document.getElementById('score-s1').textContent = `⚡ 直感: ${state.s1Score}`;
+  document.getElementById('score-s2').textContent = `🧠 論理: ${state.s2Score}`;
+}
+
+function startTimer(seconds) {
+  const circle = document.getElementById('timer-circle');
+  const text = document.getElementById('timer-text');
+  const circumference = 163.36;
+  const current = questionOrder[state.round];
+  const color = current.system === 1 ? '#ff6b35' : '#7c7aff';
+  circle.style.stroke = color;
+  circle.style.strokeDashoffset = '0';
+  text.style.color = color;
+
+  let remaining = seconds;
+  text.textContent = `${remaining}s`;
+
+  state.timerInterval = setInterval(() => {
+    remaining -= 0.1;
+    if (remaining <= 0) {
+      remaining = 0;
+      clearInterval(state.timerInterval);
+      if (!state.answered) {
+        handleTimeout();
+      }
+    }
+    const progress = 1 - (remaining / seconds);
+    circle.style.strokeDashoffset = (progress * circumference).toString();
+    text.textContent = `${Math.ceil(remaining)}s`;
+  }, 100);
+}
+
+function handleTimeout() {
+  state.answered = true;
+  showFeedback('⏰ 時間切れ！', '#ffcc00');
+  const current = questionOrder[state.round];
+  if (current.system === 1) {
+    state.s1Total++;
+    state.s1Answers.push({ correct: false, timeout: true, insight: current.question.insight });
+  } else {
+    state.s2Total++;
+    state.s2Answers.push({ correct: false, timeout: true, insight: current.question.insight });
+  }
+  setTimeout(nextRound, 1200);
+}
+
+function showFeedback(text, color) {
+  const fb = document.getElementById('feedback');
+  fb.textContent = text;
+  fb.style.color = color;
+  fb.classList.add('show');
+  setTimeout(() => fb.classList.remove('show'), 1000);
+}
+
+function handleAnswer(idx) {
+  if (state.answered) return;
+  state.answered = true;
+  clearInterval(state.timerInterval);
+
+  const current = questionOrder[state.round];
+  const q = current.question;
+  const responseTime = Date.now() - state.questionStartTime;
+  const isCorrect = idx === q.correct;
+
+  // Visual feedback on buttons
+  const buttons = document.querySelectorAll('.answer-btn');
+  buttons[q.correct].classList.add('correct');
+  if (!isCorrect) buttons[idx].classList.add('wrong');
+
+  if (isCorrect) {
+    showFeedback('正解！ ✓', '#4ecdc4');
+    if (current.system === 1) state.s1Score++;
+    else state.s2Score++;
+  } else {
+    showFeedback('不正解 ✗', '#ff6b6b');
+  }
+
+  if (current.system === 1) {
+    state.s1Total++;
+    state.s1Times.push(responseTime);
+    state.s1Answers.push({ correct: isCorrect, time: responseTime, insight: q.insight });
+  } else {
+    state.s2Total++;
+    state.s2Times.push(responseTime);
+    state.s2Answers.push({ correct: isCorrect, time: responseTime, insight: q.insight });
+  }
+
+  updateHUD();
+  setTimeout(nextRound, 1200);
+}
+
+function showQuestion() {
+  const current = questionOrder[state.round];
+  const q = current.question;
+  activeSystem = current.system;
+  updateBrainColors();
+
+  document.getElementById('question-label').textContent = q.label;
+  document.getElementById('question-text').innerHTML = q.html;
+
+  const btnContainer = document.getElementById('answer-buttons');
+  btnContainer.innerHTML = '';
+  q.answers.forEach((ans, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer-btn';
+    btn.textContent = ans;
+    btn.addEventListener('click', () => handleAnswer(i));
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); handleAnswer(i); });
+    btnContainer.appendChild(btn);
+  });
+
+  state.answered = false;
+  state.questionStartTime = Date.now();
+  showScreen('question-screen');
+  startTimer(current.system === 1 ? 3 : 15);
+}
+
+function showTransition(callback) {
+  const current = questionOrder[state.round];
+  const content = document.getElementById('transition-content');
+  if (current.system === 1) {
+    content.innerHTML = `<div style="font-size:48px; margin-bottom:12px">⚡</div>
+      <div style="color:#ff6b35; font-size:20px; font-weight:bold">System 1 - 直感</div>
+      <div style="font-size:14px; opacity:0.7; margin-top:8px">素早く答えてください！（3秒）</div>`;
+  } else {
+    content.innerHTML = `<div style="font-size:48px; margin-bottom:12px">🧠</div>
+      <div style="color:#7c7aff; font-size:20px; font-weight:bold">System 2 - 論理</div>
+      <div style="font-size:14px; opacity:0.7; margin-top:8px">じっくり考えてください（15秒）</div>`;
+  }
+  showScreen('transition-screen');
+  const screen = document.getElementById('transition-screen');
+  screen.classList.add('fade-in');
+  setTimeout(() => {
+    screen.classList.remove('fade-in');
+    callback();
+  }, 1500);
+}
+
+function nextRound() {
+  state.round++;
+  if (state.round >= state.totalRounds) {
+    showResults();
+    return;
+  }
+  updateHUD();
+  // Show transition every time system changes
+  const prev = questionOrder[state.round - 1];
+  const curr = questionOrder[state.round];
+  if (!prev || prev.system !== curr.system) {
+    showTransition(showQuestion);
+  } else {
+    showQuestion();
+  }
+}
+
+function showResults() {
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('bottom-hud').style.display = 'none';
+  activeSystem = 0;
+  updateBrainColors();
+
+  const s1Acc = state.s1Total > 0 ? Math.round((state.s1Score / state.s1Total) * 100) : 0;
+  const s2Acc = state.s2Total > 0 ? Math.round((state.s2Score / state.s2Total) * 100) : 0;
+  const s1Avg = state.s1Times.length > 0 ? Math.round(state.s1Times.reduce((a,b) => a+b, 0) / state.s1Times.length) : 0;
+  const s2Avg = state.s2Times.length > 0 ? Math.round(state.s2Times.reduce((a,b) => a+b, 0) / state.s2Times.length) : 0;
+
+  // Generate insights
+  const insights = [];
+
+  // Stroop insight
+  const stroopWrong = state.s1Answers.filter(a => a.insight === 'stroop' && !a.correct);
+  if (stroopWrong.length > 0) {
+    insights.push('🎨 ストループ効果に引っかかりました。System 1は文字の「意味」を自動処理し、色の認識を妨げます。');
+  }
+
+  // Bat-ball insight
+  const batBallWrong = state.s2Answers.filter(a => a.insight === 'bat-ball' && !a.correct);
+  if (batBallWrong.length > 0) {
+    insights.push('🏏 バットとボール問題に引っかかりました。直感的に「¥10」と答えがちですが、正解は¥5です。System 1が先走った典型例です。');
+  }
+
+  // Base rate insight
+  const baseRateWrong = state.s2Answers.filter(a => a.insight === 'base-rate' && !a.correct);
+  if (baseRateWrong.length > 0) {
+    insights.push('📊 基準率の無視（Base Rate Neglect）が見られます。検査陽性でも、病気の有病率が低ければ実際の確率は低いのです。');
+  }
+
+  // Conjunction fallacy
+  const conjunctionWrong = state.s2Answers.filter(a => a.insight === 'conjunction' && !a.correct);
+  if (conjunctionWrong.length > 0) {
+    insights.push('🔗 連言錯誤（Conjunction Fallacy）に陥りました。「AかつB」は常に「A」より確率が低いのに、詳細な描写があると確率が高く感じます。');
+  }
+
+  // Sunk cost
+  const sunkCostWrong = state.s2Answers.filter(a => a.insight === 'sunk-cost' && !a.correct);
+  if (sunkCostWrong.length > 0) {
+    insights.push('💸 サンクコストの罠に陥りました。すでに支払った費用は取り戻せません。合理的判断は将来の利益だけを考慮すべきです。');
+  }
+
+  // Size misleading
+  const sizeMisWrong = state.s1Answers.filter(a => a.insight === 'size-mislead' && !a.correct);
+  if (sizeMisWrong.length > 0) {
+    insights.push('📏 フォントサイズに騙されました。System 1は視覚的な大きさを「数値の大きさ」と混同しがちです。');
+  }
+
+  // Timeout insight
+  const timeouts = [...state.s1Answers, ...state.s2Answers].filter(a => a.timeout);
+  if (timeouts.length > 2) {
+    insights.push('⏰ 多くの問題でタイムアウトしました。System 1の問題では素早い直感に従い、System 2では時間を使い切る戦略が有効です。');
+  }
+
+  // General insights based on performance
+  if (s1Acc > s2Acc + 20) {
+    insights.push('⚡ あなたのSystem 1（直感）はSystem 2（論理）より優秀でした。直感は鋭いですが、論理的問題ではゆっくり考える習慣を。');
+  } else if (s2Acc > s1Acc + 20) {
+    insights.push('🧠 あなたのSystem 2（論理）はSystem 1（直感）より優秀でした。慎重派ですが、時に直感を信じることも大切です。');
+  } else if (s1Acc > 70 && s2Acc > 70) {
+    insights.push('🌟 素晴らしい！両方のシステムが高いパフォーマンスを発揮しています。認知バイアスに強い思考ができています。');
+  }
+
+  if (insights.length === 0) {
+    insights.push('💡 カーネマン曰く「私たちは自分の無知の程度を過大評価し、世界の理解度を過大評価する」。このゲームが謙虚な思考のきっかけになれば幸いです。');
+  }
+
+  const insightsHTML = insights.map(i => `<div class="insight">${i}</div>`).join('');
+
+  document.getElementById('results-screen').innerHTML = `
+    <h2>結果 - Results</h2>
+    <div class="results-grid">
+      <div class="result-card s1">
+        <h3>⚡ System 1 (直感)</h3>
+        <div class="score" style="color:#ff6b35">${s1Acc}%</div>
+        <div class="detail">${state.s1Score}/${state.s1Total} 正解</div>
+        <div class="detail">平均 ${s1Avg}ms</div>
+      </div>
+      <div class="result-card s2">
+        <h3>🧠 System 2 (論理)</h3>
+        <div class="score" style="color:#7c7aff">${s2Acc}%</div>
+        <div class="detail">${state.s2Score}/${state.s2Total} 正解</div>
+        <div class="detail">平均 ${s2Avg}ms</div>
+      </div>
+    </div>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <span class="bar-label">正確性 S1</span>
+        <div class="bar-track"><div class="bar-fill s1" style="width:${s1Acc}%">${s1Acc}%</div></div>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">正確性 S2</span>
+        <div class="bar-track"><div class="bar-fill s2" style="width:${s2Acc}%">${s2Acc}%</div></div>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">速度 S1</span>
+        <div class="bar-track"><div class="bar-fill s1" style="width:${Math.min(100, Math.round((3000 - s1Avg) / 30))}%">${s1Avg}ms</div></div>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">速度 S2</span>
+        <div class="bar-track"><div class="bar-fill s2" style="width:${Math.min(100, Math.round((15000 - s2Avg) / 150))}%">${s2Avg}ms</div></div>
+      </div>
+    </div>
+    <div class="insights">
+      <h3 style="margin-bottom:12px; font-size:16px;">📖 カーネマンからの洞察</h3>
+      ${insightsHTML}
+    </div>
+    <button class="btn btn-restart" onclick="location.reload()">もう一度プレイ</button>
+  `;
+  showScreen('results-screen');
+}
+
+function startGame() {
+  questionOrder = generateQuestionOrder();
+  state.round = 0;
+  state.s1Score = 0;
+  state.s2Score = 0;
+  state.s1Total = 0;
+  state.s2Total = 0;
+  state.s1Times = [];
+  state.s2Times = [];
+  state.s1Answers = [];
+  state.s2Answers = [];
+
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('bottom-hud').style.display = 'flex';
+  updateHUD();
+  showTransition(showQuestion);
+}
+
+document.getElementById('btn-start').addEventListener('click', startGame);
+</script>
+</body>
+</html>
